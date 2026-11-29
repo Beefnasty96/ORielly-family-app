@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+# Real Firebase config is supplied by the GOOGLE_SERVICES_JSON GitHub secret
+app/google-services.json
+*.keystore
+*.jks
