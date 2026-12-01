@@ -1,6 +1,10 @@
 package com.orielly.family.ui
 
+import android.Manifest
 import android.app.DatePickerDialog
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -17,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
@@ -38,7 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orielly.family.data.CalEvent
 import com.orielly.family.data.Repo
+import com.orielly.family.service.ReminderOption
 import com.orielly.family.util.Fmt
+import com.orielly.family.util.Perms
 import com.orielly.family.util.QuickAdd
 import java.time.LocalDate
 import java.time.LocalTime
@@ -224,7 +231,13 @@ private fun EventRow(e: CalEvent, people: People, showDate: Boolean, onClick: ()
         Box(Modifier.width(5.dp).height(40.dp).background(people.color(e.who), RoundedCornerShape(3.dp)))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(e.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(e.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (e.reminders.isNotEmpty()) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Default.Alarm, "Has reminder", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Text(whenText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (e.notes.isNotBlank()) {
                 Text(e.notes, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -233,6 +246,7 @@ private fun EventRow(e: CalEvent, people: People, showDate: Boolean, onClick: ()
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EventEditor(state: EditorState, people: People, fid: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
@@ -242,6 +256,10 @@ private fun EventEditor(state: EditorState, people: People, fid: String, onDismi
     var time by remember(state) { mutableStateOf(e?.time?.let { runCatching { LocalTime.parse(it) }.getOrNull() }) }
     var who by remember(state) { mutableStateOf(e?.who ?: "both") }
     var notes by remember(state) { mutableStateOf(e?.notes ?: "") }
+    var reminders by remember(state) { mutableStateOf(e?.reminders?.toSet() ?: emptySet()) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) Toast.makeText(ctx, "Allow notifications so the reminder alarm can sound", Toast.LENGTH_LONG).show()
+    }
     var confirmDelete by remember(state) { mutableStateOf(false) }
 
     AlertDialog(
@@ -278,6 +296,31 @@ private fun EventEditor(state: EditorState, people: People, fid: String, onDismi
                         )
                     }
                 }
+                Text("Remind us", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReminderOption.entries.forEach { opt ->
+                        val on = opt.key in reminders
+                        FilterChip(
+                            selected = on,
+                            onClick = {
+                                reminders = if (on) reminders - opt.key else reminders + opt.key
+                                if (!on && !Perms.notifications(ctx) && Build.VERSION.SDK_INT >= 33) {
+                                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            label = { Text(opt.label) },
+                            leadingIcon = if (on) {
+                                { Icon(Icons.Default.Alarm, null, Modifier.size(18.dp)) }
+                            } else null
+                        )
+                    }
+                }
+                if (reminders.isNotEmpty()) {
+                    Text(
+                        if (time == null) "Alarm sounds at 9:00 AM on both phones." else "Alarm sounds at ${Fmt.time(time!!)} on both phones.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Notes (optional)") }, minLines = 2)
                 if (e != null) {
                     TextButton(onClick = { confirmDelete = true }) {
@@ -288,8 +331,9 @@ private fun EventEditor(state: EditorState, people: People, fid: String, onDismi
         },
         confirmButton = {
             TextButton(enabled = title.isNotBlank(), onClick = {
-                if (e == null) Repo.addEvent(fid, title.trim(), date, time, who, notes.trim(), people.me)
-                else Repo.updateEvent(fid, e.id, title.trim(), date, time, who, notes.trim())
+                val keys = ReminderOption.entries.map { it.key }.filter { it in reminders }
+                if (e == null) Repo.addEvent(fid, title.trim(), date, time, who, notes.trim(), people.me, keys)
+                else Repo.updateEvent(fid, e.id, title.trim(), date, time, who, notes.trim(), keys)
                 onDismiss()
             }) { Text("Save") }
         },

@@ -7,9 +7,10 @@ import com.orielly.family.data.Prefs
 import com.orielly.family.util.Perms
 import com.orielly.family.util.Sharing
 
-/** Restarts location sharing after the phone reboots or the app updates. */
+/** Restores event alarms and location sharing after the phone reboots or the app updates. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        Reminders.restore(context)
         if (Prefs.sharing(context) && Perms.fine(context) && Perms.background(context)) {
             Sharing.start(context)
         }

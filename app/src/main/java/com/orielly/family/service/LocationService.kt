@@ -21,6 +21,7 @@ import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.orielly.family.data.AppState
+import com.orielly.family.data.CalEvent
 import com.orielly.family.data.Prefs
 import com.orielly.family.data.Repo
 import com.orielly.family.util.Fmt
@@ -115,6 +116,24 @@ class LocationService : Service() {
                     Notifs.message(this, nameOf(from), ch.document.getString("text") ?: "")
                 }
             }
+
+        // Keep event alarms up to date, including ones the other person sets
+        listeners += family.collection("events").addSnapshotListener { s, _ ->
+            s ?: return@addSnapshotListener
+            val events = s.documents.mapNotNull { d ->
+                CalEvent(
+                    id = d.id,
+                    title = d.getString("title") ?: return@mapNotNull null,
+                    date = d.getString("date") ?: return@mapNotNull null,
+                    time = d.getString("time"),
+                    who = d.getString("who") ?: "both",
+                    notes = "",
+                    createdBy = d.getString("createdBy") ?: "",
+                    reminders = (d.get("reminders") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
+                )
+            }
+            Reminders.sync(this, events)
+        }
 
         // New calendar items from the other person
         listeners += family.collection("events").whereGreaterThan("createdAt", since)

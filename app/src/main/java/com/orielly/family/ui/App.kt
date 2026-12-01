@@ -36,6 +36,7 @@ import com.orielly.family.BuildConfig
 import com.orielly.family.data.Prefs
 import com.orielly.family.data.Repo
 import com.orielly.family.service.Notifs
+import com.orielly.family.service.Reminders
 import com.orielly.family.util.Intents
 import com.orielly.family.util.Perms
 import com.orielly.family.util.Sharing
@@ -247,9 +248,13 @@ private fun MainScaffold(fid: String, me: String, tabRequest: MutableState<Strin
     val messagesFlow = remember(fid) { Repo.messages(fid) }
     val family by familyFlow.collectAsState(initial = null)
     val locations by locationsFlow.collectAsState(initial = emptyList())
-    val events by eventsFlow.collectAsState(initial = emptyList())
+    val loadedEvents by eventsFlow.collectAsState(initial = null)
+    val events = loadedEvents ?: emptyList()
     val messages by messagesFlow.collectAsState(initial = emptyList())
     val people = remember(family, me) { People(family, me) }
+
+    // Keep this phone's event alarms in step with the shared calendar
+    LaunchedEffect(loadedEvents) { loadedEvents?.let { Reminders.sync(ctx, it) } }
 
     var tab by rememberSaveable { mutableStateOf("map") }
     LaunchedEffect(tabRequest.value) {
@@ -442,6 +447,7 @@ private fun SettingsDialog(
                 HorizontalDivider()
                 TextButton(onClick = {
                     Sharing.stop(ctx, fid, me)
+                    Reminders.cancelAll(ctx)
                     Prefs.clear(ctx)
                     Repo.auth.signOut()
                     onDismiss()

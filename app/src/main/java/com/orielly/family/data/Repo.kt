@@ -42,6 +42,7 @@ data class CalEvent(
     val who: String,       // "both" or a member uid
     val notes: String,
     val createdBy: String,
+    val reminders: List<String> = emptyList(), // ReminderOption keys: "1m", "1w", "1d"
 )
 
 data class Message(val id: String, val text: String, val from: String, val at: Date?)
@@ -176,11 +177,15 @@ object Repo {
                     who = d.getString("who") ?: "both",
                     notes = d.getString("notes") ?: "",
                     createdBy = d.getString("createdBy") ?: "",
+                    reminders = (d.get("reminders") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
                 )
             }.sortedWith(compareBy({ it.date }, { it.time ?: "" }))
         }
 
-    fun addEvent(fid: String, title: String, date: LocalDate, time: LocalTime?, who: String, notes: String, me: String) {
+    fun addEvent(
+        fid: String, title: String, date: LocalDate, time: LocalTime?, who: String, notes: String, me: String,
+        reminders: List<String> = emptyList(),
+    ) {
         fam(fid).collection("events").add(
             mapOf(
                 "title" to title,
@@ -188,13 +193,17 @@ object Repo {
                 "time" to time?.let { "%02d:%02d".format(it.hour, it.minute) },
                 "who" to who,
                 "notes" to notes,
+                "reminders" to reminders,
                 "createdBy" to me,
                 "createdAt" to FieldValue.serverTimestamp(),
             )
         )
     }
 
-    fun updateEvent(fid: String, id: String, title: String, date: LocalDate, time: LocalTime?, who: String, notes: String) {
+    fun updateEvent(
+        fid: String, id: String, title: String, date: LocalDate, time: LocalTime?, who: String, notes: String,
+        reminders: List<String>,
+    ) {
         fam(fid).collection("events").document(id).update(
             mapOf(
                 "title" to title,
@@ -202,6 +211,7 @@ object Repo {
                 "time" to time?.let { "%02d:%02d".format(it.hour, it.minute) },
                 "who" to who,
                 "notes" to notes,
+                "reminders" to reminders,
             )
         )
     }

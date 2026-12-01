@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.orielly.family.MainActivity
@@ -16,6 +18,7 @@ object Notifs {
     const val CH_SHARING = "sharing"
     const val CH_MESSAGES = "messages"
     const val CH_CALENDAR = "calendar"
+    const val CH_REMINDERS = "reminders"
     const val ONGOING_ID = 1
     const val MESSAGE_ID = 2
 
@@ -31,9 +34,25 @@ object Notifs {
                 NotificationChannel(CH_CALENDAR, "Calendar", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "When something new is added to the shared calendar"
                 },
+                NotificationChannel(CH_REMINDERS, "Event reminders", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Alarms you set on calendar events"
+                    setSound(
+                        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600)
+                },
             )
         )
     }
+
+    fun reminder(ctx: Context, id: Int, title: String, text: String) =
+        post(ctx, id, CH_REMINDERS, title, text, "calendar", NotificationCompat.CATEGORY_REMINDER)
 
     private fun openApp(ctx: Context, tab: String): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java)
