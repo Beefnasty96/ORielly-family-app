@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.location.Location
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -24,9 +25,12 @@ import com.orielly.family.data.AppState
 import com.orielly.family.data.CalEvent
 import com.orielly.family.data.Prefs
 import com.orielly.family.data.Repo
+import com.orielly.family.data.Trails
+import com.orielly.family.game.MancalaRepo
 import com.orielly.family.util.Fmt
 import com.orielly.family.util.Perms
 import java.time.LocalDate
+import java.util.Date
 
 /**
  * Runs while location sharing is on. It:
@@ -35,6 +39,9 @@ import java.time.LocalDate
  *  - shows notifications for new messages and new calendar items
  */
 class LocationService : Service() {
+    companion object {
+        private const val HEARTBEAT_MS = 15 * 60_000L
+    }
 
     private var fused: FusedLocationProviderClient? = null
     private val listeners = mutableListOf<ListenerRegistration>()
@@ -79,9 +86,10 @@ class LocationService : Service() {
 
         val client = LocationServices.getFusedLocationProviderClient(this)
         fused = client
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3 * 60_000L)
-            .setMinUpdateIntervalMillis(60_000L)
-            .setMinUpdateDistanceMeters(30f)
+        // About once a minute while moving (for smooth trip routes); nothing while parked.
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 60_000L)
+            .setMinUpdateIntervalMillis(30_000L)
+            .setMinUpdateDistanceMeters(40f)
             .build()
         try {
             client.requestLocationUpdates(request, callback, Looper.getMainLooper())
@@ -89,6 +97,7 @@ class LocationService : Service() {
             return false
         }
         pushNow()
+        handler.postDelayed(heartbeat, HEARTBEAT_MS)
 
         val family = Repo.fam(fid)
         val since = Timestamp.now()
@@ -135,6 +144,27 @@ class LocationService : Service() {
             Reminders.sync(this, events)
         }
 
+        // Mancala: tell me when it's my turn
+        listeners += family.collection("games").document("mancala").addSnapshotListener { s, _ ->
+            val g = MancalaRepo.parse(s) ?: return@addSnapshotListener
+            val at = s?.getTimestamp("updatedAt") ?: return@addSnapshotListener
+            if (at <= since || g.lastBy == null || g.lastBy == uid) return@addSnapshotListener
+            if (AppState.foreground && AppState.gamesVisible) return@addSnapshotListener
+            val by = nameOf(g.lastBy)
+            val me = g.playerIndex(uid)
+            if (me < 0) return@addSnapshotListener
+            when {
+                g.over -> Notifs.game(
+                    this, "Mancala: game over",
+                    when (g.winner) { uid -> "You won!"; "tie" -> "It's a tie."; else -> "$by won this one. Rematch?" }
+                )
+                g.turn == me -> Notifs.game(
+                    this, "Your turn in Mancala",
+                    if (g.moves == 0) "$by started a new game" else "$by made a move"
+                )
+            }
+        }
+
         // New calendar items from the other person
         listeners += family.collection("events").whereGreaterThan("createdAt", since)
             .addSnapshotListener { s, _ ->
@@ -165,8 +195,51 @@ class LocationService : Service() {
         }
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val heartbeat = object : Runnable {
+        override fun run() {
+            pushNow() // keeps "updated" fresh while parked
+            handler.postDelayed(this, HEARTBEAT_MS)
+        }
+    }
+    private var lastTrail: Location? = null
+    private var lastCleanup = 0L
+
+    /** Save a route point when we've moved, or every 10 minutes while staying put. */
+    private fun recordTrail(loc: Location) {
+        if (loc.accuracy > 100f) return
+        val prev = lastTrail
+        val moved = prev == null || prev.distanceTo(loc) >= 40f
+        val longGap = prev == null || loc.time - prev.time >= 10 * 60_000L
+        if (!moved && !longGap) return
+        lastTrail = loc
+        Trails.points(fid, uid).add(
+            mapOf(
+                "lat" to loc.latitude,
+                "lng" to loc.longitude,
+                "acc" to loc.accuracy.toDouble(),
+                "at" to Timestamp(Date(loc.time)),
+            )
+        )
+        val now = System.currentTimeMillis()
+        if (now - lastCleanup > 30 * 60_000L) {
+            lastCleanup = now
+            Trails.points(fid, uid)
+                .whereLessThan("at", Timestamp(Date(now - Trails.KEEP_MS - 60 * 60_000L)))
+                .limit(300)
+                .get()
+                .addOnSuccessListener { old ->
+                    if (old.isEmpty) return@addOnSuccessListener
+                    val batch = Repo.fam(fid).firestore.batch()
+                    old.documents.forEach { batch.delete(it.reference) }
+                    batch.commit()
+                }
+        }
+    }
+
     private fun upload(loc: Location) {
         if (uid.isEmpty() || fid.isEmpty()) return
+        recordTrail(loc)
         val bm = getSystemService(BatteryManager::class.java)
         val battery = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         Repo.fam(fid).collection("locations").document(uid).set(
@@ -183,6 +256,7 @@ class LocationService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(heartbeat)
         fused?.removeLocationUpdates(callback)
         listeners.forEach { it.remove() }
         listeners.clear()

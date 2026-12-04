@@ -22,4 +22,5 @@ object Prefs {
 object AppState {
     @Volatile var foreground = false
     @Volatile var chatVisible = false
+    @Volatile var gamesVisible = false
 }

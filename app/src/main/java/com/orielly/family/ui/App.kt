@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -257,8 +258,13 @@ private fun MainScaffold(fid: String, me: String, tabRequest: MutableState<Strin
     LaunchedEffect(loadedEvents) { loadedEvents?.let { Reminders.sync(ctx, it) } }
 
     var tab by rememberSaveable { mutableStateOf("map") }
+    var openGame by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(tabRequest.value) {
-        tabRequest.value?.let { tab = it; tabRequest.value = null }
+        tabRequest.value?.let {
+            tab = it
+            if (it == "games") openGame = "mancala"
+            tabRequest.value = null
+        }
     }
     var showSettings by remember { mutableStateOf(false) }
 
@@ -319,7 +325,7 @@ private fun MainScaffold(fid: String, me: String, tabRequest: MutableState<Strin
             TopAppBar(
                 title = {
                     Text(
-                        when (tab) { "calendar" -> "Our calendar"; "chat" -> people.partner?.let { people.name(it) } ?: "Messages"; else -> "Where we are" },
+                        when (tab) { "calendar" -> "Our calendar"; "games" -> "Games"; "chat" -> people.partner?.let { people.name(it) } ?: "Messages"; else -> "Where we are" },
                         fontWeight = FontWeight.SemiBold
                     )
                 },
@@ -347,6 +353,10 @@ private fun MainScaffold(fid: String, me: String, tabRequest: MutableState<Strin
                     },
                     label = { Text("Messages") }
                 )
+                NavigationBarItem(
+                    selected = tab == "games", onClick = { tab = "games" },
+                    icon = { Icon(Icons.Default.SportsEsports, null) }, label = { Text("Games") }
+                )
             }
         }
     ) { pad ->
@@ -354,6 +364,7 @@ private fun MainScaffold(fid: String, me: String, tabRequest: MutableState<Strin
             when (tab) {
                 "calendar" -> CalendarScreen(events, people, fid)
                 "chat" -> ChatScreen(messages, people, fid)
+                "games" -> GamesScreen(fid, people, openGame) { openGame = it }
                 else -> MapScreen(
                     locations = locations, people = people, fid = fid,
                     sharingOn = sharingOn, hasBackground = hasBg,

@@ -19,6 +19,8 @@ object Notifs {
     const val CH_MESSAGES = "messages"
     const val CH_CALENDAR = "calendar"
     const val CH_REMINDERS = "reminders"
+    const val CH_GAMES = "games"
+    const val GAME_ID = 3
     const val ONGOING_ID = 1
     const val MESSAGE_ID = 2
 
@@ -33,6 +35,9 @@ object Notifs {
                 NotificationChannel(CH_MESSAGES, "Messages", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(CH_CALENDAR, "Calendar", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "When something new is added to the shared calendar"
+                },
+                NotificationChannel(CH_GAMES, "Games", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "When it's your turn"
                 },
                 NotificationChannel(CH_REMINDERS, "Event reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "Alarms you set on calendar events"
@@ -50,6 +55,9 @@ object Notifs {
             )
         )
     }
+
+    fun game(ctx: Context, title: String, text: String) =
+        post(ctx, GAME_ID, CH_GAMES, title, text, "games", NotificationCompat.CATEGORY_SOCIAL)
 
     fun reminder(ctx: Context, id: Int, title: String, text: String) =
         post(ctx, id, CH_REMINDERS, title, text, "calendar", NotificationCompat.CATEGORY_REMINDER)

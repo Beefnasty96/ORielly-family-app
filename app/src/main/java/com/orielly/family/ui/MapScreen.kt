@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -71,6 +72,11 @@ fun MapScreen(
             .map { Pin(it.uid, it.lat, it.lng, people.name(it.uid), people.color(it.uid).toArgb()) }
     }
     var focus by remember { mutableStateOf<Focus?>(null) }
+    var tripsFor by remember { mutableStateOf<String?>(null) }
+    tripsFor?.let { who ->
+        TripsScreen(fid, who, people) { tripsFor = null }
+        return
+    }
 
     val now by produceState(System.currentTimeMillis()) {
         while (true) { delay(30_000); value = System.currentTimeMillis() }
@@ -134,6 +140,7 @@ fun MapScreen(
                         Toast.makeText(ctx, "Asking for a fresh location…", Toast.LENGTH_SHORT).show()
                     },
                     onDirections = { loc?.let { Intents.directions(ctx, it.lat, it.lng) } },
+                    onTrips = { tripsFor = uid },
                 )
             }
         }
@@ -157,7 +164,7 @@ private fun Banner(title: String, body: String, action: String, onClick: () -> U
 @Composable
 private fun PersonCard(
     name: String, color: Color, loc: MemberLocation?, now: Long, isMe: Boolean,
-    onFocus: () -> Unit, onRefresh: () -> Unit, onDirections: () -> Unit,
+    onFocus: () -> Unit, onRefresh: () -> Unit, onDirections: () -> Unit, onTrips: () -> Unit,
 ) {
     val address = rememberAddress(loc?.lat, loc?.lng)
     val updated = loc?.updatedAt?.time
@@ -204,6 +211,7 @@ private fun PersonCard(
                     }
                 }
             }
+            IconButton(onClick = onTrips) { Icon(Icons.Default.Timeline, contentDescription = "Trips in the last 24 hours") }
             IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh location") }
             if (!isMe && loc != null) {
                 IconButton(onClick = onDirections) { Icon(Icons.Default.Directions, contentDescription = "Directions") }
@@ -215,7 +223,7 @@ private fun PersonCard(
 }
 
 @Composable
-private fun rememberAddress(lat: Double?, lng: Double?): String? {
+internal fun rememberAddress(lat: Double?, lng: Double?): String? {
     val ctx = LocalContext.current
     // Round so we only look up again after moving ~50 m
     val key = if (lat == null || lng == null) null else "%.3f,%.3f".format(lat, lng)

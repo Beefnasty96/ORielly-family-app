@@ -5,6 +5,8 @@ A private Android app for the two of us:
 - **Location** – see each other on a map with street address, how long ago it updated, and battery level. Tap ↻ to ask the other phone for a fresh location right now, or tap directions to navigate there.
 - **Calendar** – one shared calendar. Type things like `Dentist Tue 3pm`, `Dinner with mom tomorrow at 7` or `Oil change 12/14` in the quick-add box, or tap **+** for the full form. Colour shows who it's for (you, her, or both). You get a notification when the other person adds something.
 - **Messages** – a simple chat with one-tap replies ("On my way", "Running late"…) and notifications.
+- **Trips** – tap the timeline icon on someone's card to see their routes from the last 24 hours on a map, with times, miles and start/end addresses. Older history is deleted automatically.
+- **Games** – Mancala, played turn by turn from your own phones, with a running win count and a notification when it's your turn.
 
 Built for Android (Galaxy S24 FE and S25 Ultra). Data is stored in a free Firebase project that only the two of you can read.
 
