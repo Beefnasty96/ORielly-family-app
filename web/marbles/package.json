@@ -1,0 +1,12 @@
+{
+  "name": "marble-drop",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=chrome90 --outfile=../../app/src/main/assets/marbles/game.js"
+  },
+  "devDependencies": {
+    "cannon-es": "0.20.0",
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}

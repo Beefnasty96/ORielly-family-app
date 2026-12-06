@@ -35,6 +35,7 @@ import com.orielly.family.data.AppState
 import com.orielly.family.game.Mancala
 import com.orielly.family.game.MancalaGame
 import com.orielly.family.game.MancalaRepo
+import com.orielly.family.game.MarbleRepo
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
@@ -48,6 +49,7 @@ fun GamesScreen(fid: String, people: People, openGame: String?, onOpenGame: (Str
     }
     when (openGame) {
         "mancala" -> MancalaScreen(fid, people) { onOpenGame(null) }
+        "marbles" -> MarbleScreen(fid, people) { onOpenGame(null) }
         else -> GameList(fid, people) { onOpenGame(it) }
     }
 }
@@ -81,6 +83,42 @@ private fun GameList(fid: String, people: People, onOpen: (String) -> Unit) {
                         status,
                         color = if (status == "Your turn!") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = if (status == "Your turn!") FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
+                Icon(Icons.Default.ChevronRight, null)
+            }
+        }
+        val mflow = remember(fid) { MarbleRepo.game(fid) }
+        val marbles by mflow.collectAsState(initial = null)
+        val m = marbles
+        val mStatus = when {
+            m == null -> "Not started"
+            m.over -> "Game over · tap for a rematch"
+            m.players.getOrNull(m.turn) == people.me -> "Your turn!"
+            else -> "Waiting for ${people.name(m.players.getOrNull(m.turn))}"
+        }
+        ElevatedCard(onClick = { onOpen("marbles") }, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFDCE6FB)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Box(Modifier.size(9.dp).background(StoneColors[0], CircleShape))
+                            Box(Modifier.size(9.dp).background(StoneColors[3], CircleShape))
+                        }
+                        Box(Modifier.padding(vertical = 3.dp).size(width = 34.dp, height = 3.dp).background(StoneColors[1]))
+                        Box(Modifier.size(width = 34.dp, height = 3.dp).background(StoneColors[0]))
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Marble Drop (3D)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        mStatus,
+                        color = if (mStatus == "Your turn!") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (mStatus == "Your turn!") FontWeight.SemiBold else FontWeight.Normal
                     )
                 }
                 Icon(Icons.Default.ChevronRight, null)

@@ -6,7 +6,9 @@ A private Android app for the two of us:
 - **Calendar** – one shared calendar. Type things like `Dentist Tue 3pm`, `Dinner with mom tomorrow at 7` or `Oil change 12/14` in the quick-add box, or tap **+** for the full form. Colour shows who it's for (you, her, or both). You get a notification when the other person adds something.
 - **Messages** – a simple chat with one-tap replies ("On my way", "Running late"…) and notifications.
 - **Trips** – tap the timeline icon on someone's card to see their routes from the last 24 hours on a map, with times, miles and start/end addresses. Older history is deleted automatically.
-- **Games** – Mancala, played turn by turn from your own phones, with a running win count and a notification when it's your turn.
+- **Games** – played turn by turn from your own phones, with a running win count and a notification when it's your turn:
+  - **Mancala**
+  - **Marble Drop (3D)** – pull sticks from a clear tube without dropping the marbles. Spin and zoom the tube; you see the other person's pull replayed.
 
 Built for Android (Galaxy S24 FE and S25 Ultra). Data is stored in a free Firebase project that only the two of you can read.
 
@@ -66,6 +68,7 @@ Every change pushed to `main` builds a new version automatically. Install it the
 - `service/LocationService.kt` is a foreground service (you'll see a quiet "Sharing your location" notification). It uploads location every ~3 minutes or after moving ~30 m, answers "refresh" pings, and posts notifications for new messages and calendar items.
 - Maps use OpenStreetMap (no API key needed).
 - Firestore layout: `families/{code}` with `locations/{uid}`, `events/{id}`, `messages/{id}`, `pings/{uid}` underneath. `firestore.rules` restricts all of it to family members.
+- Marble Drop's 3D view is a three.js + cannon-es page in `app/src/main/assets/marbles/`, built from `web/marbles/` (`npm install && npm run build`). The phone that pulls a stick runs the physics and saves the result plus a replay for the other phone.
 - The GitHub Actions workflow builds the APK and attaches it to the **Latest build** release.
 
 **Privacy note:** this repo is public, so anyone can see the code and download the APK, but they can't see your data — the database only lets in accounts that joined with your family code. You can make the repo private in **Settings → General → Danger zone** if you prefer; the build still works (you'd then need to be signed in to GitHub to download the APK).

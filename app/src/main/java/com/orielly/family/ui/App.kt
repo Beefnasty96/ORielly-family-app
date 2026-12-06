@@ -261,8 +261,12 @@ private fun MainScaffold(fid: String, me: String, tabRequest: MutableState<Strin
     var openGame by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(tabRequest.value) {
         tabRequest.value?.let {
-            tab = it
-            if (it == "games") openGame = "mancala"
+            if (it.startsWith("games")) {
+                tab = "games"
+                openGame = it.substringAfter(":", "").ifBlank { null }
+            } else {
+                tab = it
+            }
             tabRequest.value = null
         }
     }

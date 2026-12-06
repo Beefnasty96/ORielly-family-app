@@ -27,6 +27,7 @@ import com.orielly.family.data.Prefs
 import com.orielly.family.data.Repo
 import com.orielly.family.data.Trails
 import com.orielly.family.game.MancalaRepo
+import com.orielly.family.game.MarbleRepo
 import com.orielly.family.util.Fmt
 import com.orielly.family.util.Perms
 import java.time.LocalDate
@@ -156,11 +157,37 @@ class LocationService : Service() {
             when {
                 g.over -> Notifs.game(
                     this, "Mancala: game over",
-                    when (g.winner) { uid -> "You won!"; "tie" -> "It's a tie."; else -> "$by won this one. Rematch?" }
+                    when (g.winner) { uid -> "You won!"; "tie" -> "It's a tie."; else -> "$by won this one. Rematch?" },
+                    "mancala"
                 )
                 g.turn == me -> Notifs.game(
                     this, "Your turn in Mancala",
-                    if (g.moves == 0) "$by started a new game" else "$by made a move"
+                    if (g.moves == 0) "$by started a new game" else "$by made a move",
+                    "mancala"
+                )
+            }
+        }
+
+        // Marble Drop: same idea
+        listeners += family.collection("games").document("marbles").addSnapshotListener { s, _ ->
+            val g = MarbleRepo.parse(s) ?: return@addSnapshotListener
+            val at = s?.getTimestamp("updatedAt") ?: return@addSnapshotListener
+            if (at <= since || g.lastBy == null || g.lastBy == uid) return@addSnapshotListener
+            if (AppState.foreground && AppState.gamesVisible) return@addSnapshotListener
+            val by = nameOf(g.lastBy)
+            val me = g.playerIndex(uid)
+            if (me < 0) return@addSnapshotListener
+            val dropped = g.fallenBy[g.lastBy] ?: 0
+            when {
+                g.over -> Notifs.game(
+                    this, "Marble Drop: game over",
+                    when (g.winner) { uid -> "You won!"; "tie" -> "It's a tie."; else -> "$by won this one. Rematch?" },
+                    "marbles"
+                )
+                g.turn == me -> Notifs.game(
+                    this, "Your turn in Marble Drop",
+                    if (g.moves == 0) "$by started a new game" else "$by pulled a stick ($dropped dropped so far)",
+                    "marbles"
                 )
             }
         }

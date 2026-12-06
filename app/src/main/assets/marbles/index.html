@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Marble Drop</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f3eee9; font-family: system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { html, body { background: #15161a; } #hud { color: #c9c4c0; } }
+  #c { width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: absolute; top: 10px; left: 0; right: 0; text-align: center; color: #4d4744; font-size: 15px; pointer-events: none; }
+  #bar { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; }
+  button { font: 600 16px system-ui, sans-serif; border: 0; border-radius: 26px; padding: 14px 26px; margin: 0 6px; display: none; }
+  #pull { background: #2f6fdf; color: #fff; box-shadow: 0 4px 14px rgba(47,111,223,.4); }
+  #cancel { background: rgba(0,0,0,.08); color: #333; }
+  @media (prefers-color-scheme: dark) { #cancel { background: rgba(255,255,255,.12); color: #eee; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<div id="bar"><button id="cancel">Cancel</button><button id="pull">Pull this stick</button></div>
+<script src="game.js"></script>
+</body>
+</html>

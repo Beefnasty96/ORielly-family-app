@@ -56,8 +56,8 @@ object Notifs {
         )
     }
 
-    fun game(ctx: Context, title: String, text: String) =
-        post(ctx, GAME_ID, CH_GAMES, title, text, "games", NotificationCompat.CATEGORY_SOCIAL)
+    fun game(ctx: Context, title: String, text: String, game: String) =
+        post(ctx, GAME_ID + game.hashCode() % 1000, CH_GAMES, title, text, "games:$game", NotificationCompat.CATEGORY_SOCIAL)
 
     fun reminder(ctx: Context, id: Int, title: String, text: String) =
         post(ctx, id, CH_REMINDERS, title, text, "calendar", NotificationCompat.CATEGORY_REMINDER)
