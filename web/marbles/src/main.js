@@ -25,10 +25,14 @@ const MAX_SETTLE_S = 6;
 const STICK_COLORS = [0x2f6fdf, 0xe4572e, 0xf2b705];
 const MARBLE_COLORS = [0x2a2d34, 0x2a2d34, 0x3f7fd9, 0x2e9e5b, 0xe85d9c, 0x8e5bd0, 0xf1f1f1, 0x1fa6a6];
 
-const bridge = window.Android || {
-  submitMove: (j) => console.log('submitMove', j.length),
-  ready: () => console.log('ready'),
+// Talk to the app. Errors and "ready" also go to the console, which the app watches as a backup.
+const bridge = {
+  submitMove: (j) => window.Android ? window.Android.submitMove(j) : console.log('BRIDGE:nomove'),
+  ready: () => { console.log('BRIDGE:ready'); if (window.Android) window.Android.ready(); },
+  error: (m) => { console.error('BRIDGE:error ' + m); if (window.Android && window.Android.error) window.Android.error(String(m)); },
 };
+window.addEventListener('error', (e) => bridge.error((e.message || 'error') + ' @' + (e.lineno || '?')));
+window.addEventListener('unhandledrejection', (e) => bridge.error('promise: ' + (e.reason && e.reason.message || e.reason)));
 
 // ---------- seeded random ----------
 function rng(seed) {
@@ -93,7 +97,13 @@ function initialMarbles(seed) {
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  bridge.error('3D graphics (WebGL) are not available: ' + e.message);
+  throw e;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -526,15 +536,20 @@ canvas.addEventListener('pointerup', (e) => {
 // ---------- loop ----------
 const animators = [];
 function resize() {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
+  if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
 resize();
 
+let lastSize = '';
 function frame(now) {
+  const size = canvas.clientWidth + 'x' + canvas.clientHeight;
+  if (size !== lastSize) { lastSize = size; resize(); }
   for (let i = animators.length - 1; i >= 0; i--) if (animators[i](now)) animators.splice(i, 1);
   controls.update();
   renderer.render(scene, camera);

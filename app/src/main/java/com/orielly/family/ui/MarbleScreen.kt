@@ -3,7 +3,11 @@ package com.orielly.family.ui
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -29,6 +33,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.orielly.family.game.MarbleGame
 import com.orielly.family.game.MarbleRepo
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -58,12 +63,32 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
     }
 
     val main = remember { Handler(Looper.getMainLooper()) }
+    var webError by remember { mutableStateOf<String?>(null) }
+    var timedOut by remember { mutableStateOf(false) }
+    val onReady = { main.post { jsReady = true }; Unit }
+    val onError = { msg: String -> main.post { if (webError == null) webError = msg }; Unit }
     val webView = remember {
         WebView(ctx).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            webViewClient = WebViewClient()
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            settings.allowFileAccess = true
+            webViewClient = object : WebViewClient() {
+                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                    if (request?.isForMainFrame == true) onError("Couldn't load the game: ${error?.description}")
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                    val text = m.message() ?: return false
+                    when {
+                        text == "BRIDGE:ready" -> onReady()
+                        text.startsWith("BRIDGE:error ") -> onError(text.removePrefix("BRIDGE:error "))
+                        m.messageLevel() == ConsoleMessage.MessageLevel.ERROR && !jsReady ->
+                            onError("$text (line ${m.lineNumber()})")
+                    }
+                    return true
+                }
+            }
         }
     }
 
@@ -73,26 +98,25 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
     }
 
     DisposableEffect(webView) {
-        webView.addJavascriptInterface(object {
-            @JavascriptInterface
-            fun ready() {
-                main.post { jsReady = true }
-            }
-
-            @JavascriptInterface
-            fun submitMove(json: String) {
-                main.post {
-                    scope.launch {
-                        try {
-                            MarbleRepo.play(fid, people.me, json)
-                        } catch (e: Exception) {
-                            Toast.makeText(ctx, e.cause?.localizedMessage ?: e.localizedMessage ?: "Couldn't save the move", Toast.LENGTH_SHORT).show()
-                            push(latestGame)
+        webView.addJavascriptInterface(
+            MarbleBridge(
+                onReady = onReady,
+                onMove = { json ->
+                    main.post {
+                        scope.launch {
+                            try {
+                                MarbleRepo.play(fid, people.me, json)
+                            } catch (e: Exception) {
+                                Toast.makeText(ctx, e.cause?.localizedMessage ?: e.localizedMessage ?: "Couldn't save the move", Toast.LENGTH_SHORT).show()
+                                push(latestGame)
+                            }
                         }
                     }
-                }
-            }
-        }, "Android")
+                },
+                onError = onError,
+            ),
+            "Android"
+        )
         webView.loadUrl("file:///android_asset/marbles/index.html")
         onDispose {
             webView.removeJavascriptInterface("Android")
@@ -111,6 +135,10 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
     }
 
     LaunchedEffect(game, jsReady) { push(game) }
+    LaunchedEffect(Unit) {
+        delay(15_000)
+        if (!jsReady) timedOut = true
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -180,6 +208,31 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
         val showBoard = partner != null && g != null && meIdx >= 0
         Box(Modifier.fillMaxWidth().weight(if (showBoard) 1f else 0.001f)) {
             AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+            if (showBoard && (webError != null || timedOut)) {
+                Surface(
+                    Modifier.align(Alignment.Center).padding(20.dp),
+                    shape = MaterialTheme.shapes.large, tonalElevation = 3.dp, shadowElevation = 4.dp
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("The 3D board didn't load", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            webError ?: "It took too long to start.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            "Please send Claude a screenshot of this message. Updating \"Android System WebView\" " +
+                                "and \"Chrome\" in the Play Store can also fix it.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = {
+                            webError = null; timedOut = false; jsReady = false
+                            webView.reload()
+                        }) { Text("Try again") }
+                    }
+                }
+            } else if (showBoard && !jsReady) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
+            }
         }
         if (showBoard) {
             Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.Center) {
@@ -214,4 +267,20 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
             confirmButton = { TextButton(onClick = { showRules = false }) { Text("Got it") } }
         )
     }
+}
+
+/** Methods the 3D page can call as window.Android.*. A named public class so WebView can always reach it. */
+class MarbleBridge(
+    private val onReady: () -> Unit,
+    private val onMove: (String) -> Unit,
+    private val onError: (String) -> Unit,
+) {
+    @JavascriptInterface
+    fun ready() = onReady()
+
+    @JavascriptInterface
+    fun submitMove(json: String) = onMove(json)
+
+    @JavascriptInterface
+    fun error(message: String) = onError(message)
 }
