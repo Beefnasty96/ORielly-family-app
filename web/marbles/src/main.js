@@ -543,6 +543,9 @@ canvas.addEventListener('pointerup', (e) => {
 // ---------- loop ----------
 const animators = [];
 function resize() {
+  // If the page was given no height, size the canvas to the window ourselves
+  if (!canvas.clientHeight && window.innerHeight) canvas.style.height = window.innerHeight + 'px';
+  if (!canvas.clientWidth && window.innerWidth) canvas.style.width = window.innerWidth + 'px';
   const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
   if (!w || !h) return;
   renderer.setSize(w, h, false);

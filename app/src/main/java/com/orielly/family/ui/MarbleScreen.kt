@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -74,6 +75,8 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
     val onError = { msg: String -> main.post { if (webError == null) webError = msg }; Unit }
     val webView = remember {
         WebView(ctx).apply {
+            // Fill the space Compose gives it (the default wrap-content made the page 0 px tall)
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
@@ -243,8 +246,8 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
             }
         }
         if (showBoard) {
-            // Temporary diagnostics while we sort out the blank board on some phones
-            Text(
+            // Diagnostics, only shown if the 3D view ends up with no height again
+            if (Regex("""\d+x0/""").containsMatchIn(jsStatus)) Text(
                 "ready=${jsReady} · WebView $webViewVersion · $jsStatus",
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall,
