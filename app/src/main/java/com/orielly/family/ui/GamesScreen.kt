@@ -37,6 +37,7 @@ import com.orielly.family.game.MancalaGame
 import com.orielly.family.game.MancalaRepo
 import com.orielly.family.game.MarbleRepo
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -199,32 +200,41 @@ private fun MancalaScreen(fid: String, people: People, onBack: () -> Unit) {
                 val them = 1 - me
                 val themId = g.players[them]
                 val myTurn = !g.over && g.turn == me
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     // Score line
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${people.name(themId)}: ${g.wins[themId] ?: 0} wins", color = people.color(themId), fontWeight = FontWeight.Medium)
                         Text("You: ${g.wins[people.me] ?: 0} wins", color = people.color(people.me), fontWeight = FontWeight.Medium)
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     StatusBanner(g, me, people)
-                    Spacer(Modifier.height(12.dp))
-                    Board(
-                        board = g.board, me = me,
-                        myColor = people.color(people.me), theirColor = people.color(themId),
-                        theirName = people.name(themId),
-                        lastPit = g.lastPit, canPlay = myTurn && !busy,
-                        onPit = { play(it) }
+                    Spacer(Modifier.height(6.dp))
+                    // 3D board; the flat board is the backup if 3D can't start on this phone
+                    GameWebView(
+                        asset = "mancala",
+                        stateJson = g.toJs(people.me, people.name(people.me), people.name(themId)),
+                        onMove = { json -> MancalaRepo.play(fid, people.me, JSONObject(json).getInt("pit")) },
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        fallback = {
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Board(
+                                    board = g.board, me = me,
+                                    myColor = people.color(people.me), theirColor = people.color(themId),
+                                    theirName = people.name(themId),
+                                    lastPit = g.lastPit, canPlay = myTurn && !busy,
+                                    onPit = { play(it) }
+                                )
+                            }
+                        },
                     )
-                    Spacer(Modifier.height(16.dp))
                     if (g.over) {
-                        Button(onClick = { startNew() }, enabled = !busy) { Text("Rematch") }
+                        Button(onClick = { startNew() }, enabled = !busy, modifier = Modifier.padding(8.dp)) { Text("Rematch") }
                     } else {
-                        TextButton(onClick = { confirmNew = true }) { Text("Start over") }
+                        TextButton(onClick = { confirmNew = true }, modifier = Modifier.padding(4.dp)) { Text("Start over") }
                     }
-                    Spacer(Modifier.height(24.dp))
                 }
             }
         }
@@ -245,7 +255,7 @@ private fun MancalaScreen(fid: String, people: People, onBack: () -> Unit) {
             title = { Text("How to play") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your pits are the right-hand column; your store is at the bottom.")
+                    Text("Your pits are the right-hand column (they glow on your turn); your store is the big one nearest you. Drag to tilt the board.")
                     Text("On your turn, tap one of your pits. Its stones are dropped one at a time, going down your side, into your store, then up the other side. Your opponent's store is skipped.")
                     Text("Last stone in your store: you go again.")
                     Text("Last stone in an empty pit on your side: you capture it plus everything in the pit directly across.")

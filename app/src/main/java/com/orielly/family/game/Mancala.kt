@@ -7,6 +7,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Mancala (Kalah rules): 6 pits per side, 4 stones each.
@@ -72,8 +74,26 @@ data class MancalaGame(
     val lastNote: String,     // "capture:5", "extra", or ""
     val moves: Int,
     val wins: Map<String, Int>,
+    val fromPit: Int = -1,    // pit the last move started from (for the 3D animation)
 ) {
     fun playerIndex(uid: String) = players.indexOf(uid)
+
+    /** The state the 3D board page needs, as JSON. */
+    fun toJs(me: String, myName: String, theirName: String): String = JSONObject().apply {
+        put("board", JSONArray(board))
+        put("players", JSONArray(players))
+        put("me", playerIndex(me))
+        put("meId", me)
+        put("turn", turn)
+        put("over", over)
+        put("winner", winner ?: JSONObject.NULL)
+        put("lastPit", lastPit)
+        put("lastBy", lastBy ?: JSONObject.NULL)
+        put("lastNote", lastNote)
+        put("fromPit", fromPit)
+        put("moves", moves)
+        put("names", JSONObject().put("me", myName).put("them", theirName))
+    }.toString()
 }
 
 object MancalaRepo {
@@ -95,6 +115,7 @@ object MancalaRepo {
             moves = s.getLong("moves")?.toInt() ?: 0,
             wins = (s.get("wins") as? Map<*, *>)?.entries
                 ?.associate { (k, v) -> k.toString() to ((v as? Number)?.toInt() ?: 0) } ?: emptyMap(),
+            fromPit = s.getLong("fromPit")?.toInt() ?: -1,
         )
     }
 
@@ -119,6 +140,7 @@ object MancalaRepo {
                     "lastPit" to -1,
                     "lastBy" to me,
                     "lastNote" to "new",
+                    "fromPit" to -1,
                     "moves" to 0,
                     "wins" to (old?.wins ?: emptyMap<String, Int>()),
                     "updatedAt" to FieldValue.serverTimestamp(),
@@ -147,6 +169,7 @@ object MancalaRepo {
                     else -> ""
                 },
                 "moves" to g.moves + 1,
+                "fromPit" to pit,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             if (o.over) {
