@@ -80,14 +80,22 @@ jobs:
           name: ORielly-Family-apk
           path: ORielly-Family.apk
 
+      # Replace the old release so the page shows this build's date and commit
+      - name: Remove previous release
+        if: env.CONFIGURED == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete latest --yes --cleanup-tag || true
+
       - name: Publish to "latest" release
         if: env.CONFIGURED == '1'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest build
+          target_commitish: ${{ github.sha }}
+          name: Latest build (version 1.0.${{ github.run_number }})
           body: |
-            Build ${{ github.run_number }}. On each phone, open this page and tap **ORielly-Family.apk** to download and install.
+            Version 1.0.${{ github.run_number }} (check it in the app under Settings). On each phone, open this page and tap **ORielly-Family.apk** to download and install.
           prerelease: false
           make_latest: true
           files: ORielly-Family.apk
