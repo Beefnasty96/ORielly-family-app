@@ -3,6 +3,7 @@ package com.orielly.family.ui
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -12,6 +13,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -63,6 +65,7 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
     }
 
     val main = remember { Handler(Looper.getMainLooper()) }
+    val dark = isSystemInDarkTheme()
     var webError by remember { mutableStateOf<String?>(null) }
     var timedOut by remember { mutableStateOf(false) }
     val onReady = { main.post { jsReady = true }; Unit }
@@ -72,6 +75,8 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            setBackgroundColor(if (dark) 0xFF15161A.toInt() else 0xFFF3EEE9.toInt())
             webViewClient = object : WebViewClient() {
                 override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                     if (request?.isForMainFrame == true) onError("Couldn't load the game: ${error?.description}")
@@ -117,7 +122,7 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
             ),
             "Android"
         )
-        webView.loadUrl("file:///android_asset/marbles/index.html")
+        webView.loadUrl("file:///android_asset/marbles/index.html?dark=${if (dark) 1 else 0}")
         onDispose {
             webView.removeJavascriptInterface("Android")
             webView.destroy()

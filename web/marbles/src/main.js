@@ -109,7 +109,11 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
-const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+const params = new URLSearchParams(location.search);
+const dark = params.has('dark')
+  ? params.get('dark') === '1'
+  : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+document.body.classList.toggle('dark', dark);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(dark ? 0x15161a : 0xf3eee9);
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -386,6 +390,7 @@ window.applyState = function (st) {
     }
     try { localStorage.setItem(seenKey, String(st.moves)); } catch (e) {}
     updateHud();
+    tick(performance.now());
     return;
   }
   if (prev && st.moves > prev.moves && !busy) {
@@ -396,6 +401,7 @@ window.applyState = function (st) {
     finishState(st);
   }
   updateHud();
+  tick(performance.now());
 };
 
 function finishState(st) {
@@ -546,16 +552,38 @@ window.addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
 resize();
 
+// Drawing loop. Some phones' WebViews don't run requestAnimationFrame reliably,
+// so a timer keeps drawing whenever it stalls.
 let lastSize = '';
-function frame(now) {
+let lastTick = 0, rafCount = 0, timerCount = 0;
+function tick(now) {
+  lastTick = performance.now();
   const size = canvas.clientWidth + 'x' + canvas.clientHeight;
   if (size !== lastSize) { lastSize = size; resize(); }
   for (let i = animators.length - 1; i >= 0; i--) if (animators[i](now)) animators.splice(i, 1);
   controls.update();
   renderer.render(scene, camera);
+}
+function frame(now) {
+  rafCount++;
+  tick(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+setInterval(() => {
+  if (performance.now() - lastTick > 120) { timerCount++; tick(performance.now()); }
+}, 33);
+
+// Small status line (helps diagnose phones where the board doesn't appear)
+const dbg = document.getElementById('dbg');
+setInterval(() => {
+  if (!dbg) return;
+  const gl = renderer.getContext();
+  const lost = gl && gl.isContextLost && gl.isContextLost();
+  dbg.textContent = `${renderer.capabilities.isWebGL2 ? 'GL2' : 'GL1'}${lost ? ' LOST' : ''} · ` +
+    `${canvas.clientWidth}x${canvas.clientHeight} (${canvas.width}x${canvas.height}) · ` +
+    `f${rafCount}/t${timerCount} · s${sticks.length} m${marbleMeshes.length}`;
+}, 1000);
 
 // Test hooks
 window.__game = { pull, select, sticks: () => sticks, fallenNow, busy: () => busy };
