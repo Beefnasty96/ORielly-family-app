@@ -30,6 +30,7 @@ const bridge = {
   submitMove: (j) => window.Android ? window.Android.submitMove(j) : console.log('BRIDGE:nomove'),
   ready: () => { console.log('BRIDGE:ready'); if (window.Android) window.Android.ready(); },
   error: (m) => { console.error('BRIDGE:error ' + m); if (window.Android && window.Android.error) window.Android.error(String(m)); },
+  status: (j) => { if (window.Android && window.Android.status) window.Android.status(j); },
 };
 window.addEventListener('error', (e) => bridge.error((e.message || 'error') + ' @' + (e.lineno || '?')));
 window.addEventListener('unhandledrejection', (e) => bridge.error('promise: ' + (e.reason && e.reason.message || e.reason)));
@@ -574,16 +575,38 @@ setInterval(() => {
   if (performance.now() - lastTick > 120) { timerCount++; tick(performance.now()); }
 }, 33);
 
-// Small status line (helps diagnose phones where the board doesn't appear)
+// Status report (helps diagnose phones where the board doesn't appear).
+// Also samples a few pixels right after drawing to see if anything reached the screen.
 const dbg = document.getElementById('dbg');
+let gpu = '?';
+try {
+  const g = renderer.getContext();
+  const ext = g.getExtension('WEBGL_debug_renderer_info');
+  gpu = ext ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER);
+} catch (e) {}
+function samplePixels() {
+  try {
+    tick(performance.now());
+    const g = renderer.getContext();
+    const out = [];
+    for (const [fx, fy] of [[0.5, 0.15], [0.5, 0.5], [0.3, 0.6]]) {
+      const px = new Uint8Array(4);
+      g.readPixels(Math.floor(canvas.width * fx), Math.floor(canvas.height * fy), 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+      out.push(px[0].toString(16).padStart(2, '0') + px[1].toString(16).padStart(2, '0') + px[2].toString(16).padStart(2, '0'));
+    }
+    return out.join(',');
+  } catch (e) { return 'err'; }
+}
 setInterval(() => {
-  if (!dbg) return;
-  const gl = renderer.getContext();
-  const lost = gl && gl.isContextLost && gl.isContextLost();
-  dbg.textContent = `${renderer.capabilities.isWebGL2 ? 'GL2' : 'GL1'}${lost ? ' LOST' : ''} · ` +
-    `${canvas.clientWidth}x${canvas.clientHeight} (${canvas.width}x${canvas.height}) · ` +
-    `f${rafCount}/t${timerCount} · s${sticks.length} m${marbleMeshes.length}`;
-}, 1000);
+  const g = renderer.getContext();
+  const lost = g && g.isContextLost && g.isContextLost();
+  const line = `v2 ${renderer.capabilities.isWebGL2 ? 'GL2' : 'GL1'}${lost ? ' LOST' : ''} ` +
+    `${canvas.clientWidth}x${canvas.clientHeight}/${canvas.width}x${canvas.height} ` +
+    `f${rafCount} t${timerCount} s${sticks.length} m${marbleMeshes.length} d${dark ? 1 : 0} ` +
+    `px ${samplePixels()} · ${gpu}`;
+  if (dbg) dbg.textContent = line;
+  bridge.status(line);
+}, 1500);
 
 // Test hooks
 window.__game = { pull, select, sticks: () => sticks, fallenNow, busy: () => busy };

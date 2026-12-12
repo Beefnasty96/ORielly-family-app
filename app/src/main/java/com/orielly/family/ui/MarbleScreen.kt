@@ -68,6 +68,8 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
     val dark = isSystemInDarkTheme()
     var webError by remember { mutableStateOf<String?>(null) }
     var timedOut by remember { mutableStateOf(false) }
+    var jsStatus by remember { mutableStateOf("no report yet") }
+    val webViewVersion = remember { WebView.getCurrentWebViewPackage()?.versionName ?: "?" }
     val onReady = { main.post { jsReady = true }; Unit }
     val onError = { msg: String -> main.post { if (webError == null) webError = msg }; Unit }
     val webView = remember {
@@ -119,6 +121,7 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
                     }
                 },
                 onError = onError,
+                onStatus = { line -> main.post { jsStatus = line } },
             ),
             "Android"
         )
@@ -240,6 +243,13 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
             }
         }
         if (showBoard) {
+            // Temporary diagnostics while we sort out the blank board on some phones
+            Text(
+                "ready=${jsReady} · WebView $webViewVersion · $jsStatus",
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.Center) {
                 if (g!!.over) Button(onClick = { startNew() }, enabled = !busy) { Text("Rematch") }
                 else TextButton(onClick = { confirmNew = true }) { Text("Start over") }
@@ -279,6 +289,7 @@ class MarbleBridge(
     private val onReady: () -> Unit,
     private val onMove: (String) -> Unit,
     private val onError: (String) -> Unit,
+    private val onStatus: (String) -> Unit,
 ) {
     @JavascriptInterface
     fun ready() = onReady()
@@ -288,4 +299,7 @@ class MarbleBridge(
 
     @JavascriptInterface
     fun error(message: String) = onError(message)
+
+    @JavascriptInterface
+    fun status(line: String) = onStatus(line)
 }
