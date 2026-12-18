@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -139,8 +140,9 @@ fun GameWebView(
 
     val failed = error != null || timedOut
     Column(modifier) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+        // clipToBounds: some phones draw the WebView outside its box otherwise
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+            AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize().clipToBounds())
             if (failed && fallback != null) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { fallback() }
             } else if (failed) {

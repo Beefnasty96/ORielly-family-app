@@ -128,14 +128,16 @@ fun MarbleScreen(fid: String, people: People, onBack: () -> Unit) {
         }
 
         // The 3D view stays in the layout (so it loads once) and fills the rest of the screen
+        // The 3D view only exists while there's a game to show
         val showBoard = partner != null && g != null && meIdx >= 0
-        GameWebView(
-            asset = "marbles",
-            stateJson = if (showBoard) g!!.toJs(people.me) else null,
-            onMove = { json -> MarbleRepo.play(fid, people.me, json) },
-            modifier = Modifier.fillMaxWidth().weight(if (showBoard) 1f else 0.001f),
-        )
         if (showBoard) {
+            GameWebView(
+                asset = "marbles",
+                stateJson = g!!.toJs(people.me),
+                onMove = { json -> MarbleRepo.play(fid, people.me, json) },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+
             Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.Center) {
                 if (g!!.over) Button(onClick = { startNew() }, enabled = !busy) { Text("Rematch") }
                 else TextButton(onClick = { confirmNew = true }) { Text("Start over") }

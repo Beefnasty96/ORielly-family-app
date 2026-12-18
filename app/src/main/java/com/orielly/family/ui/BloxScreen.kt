@@ -101,17 +101,17 @@ fun BloxScreen(fid: String, people: People, onBack: () -> Unit) {
             }
         }
 
+        // The 3D view only exists while there's a game to show
         val showBoard = partner != null && g != null && meIdx >= 0
-        GameWebView(
-            asset = "blox",
-            stateJson = if (showBoard) {
-                val themId = g!!.players[1 - meIdx]
-                g.toJs(people.me, people.color(people.me).hex(), people.color(themId).hex())
-            } else null,
-            onMove = { json -> BloxRepo.play(fid, people.me, json) },
-            modifier = Modifier.fillMaxWidth().weight(if (showBoard) 1f else 0.001f),
-        )
         if (showBoard) {
+            val themId = g!!.players[1 - meIdx]
+            GameWebView(
+                asset = "blox",
+                stateJson = g.toJs(people.me, people.color(people.me).hex(), people.color(themId).hex()),
+                onMove = { json -> BloxRepo.play(fid, people.me, json) },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+
             Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.Center) {
                 if (g!!.over) Button(onClick = { startNew() }, enabled = !busy) { Text("Rematch") }
                 else TextButton(onClick = { confirmNew = true }) { Text("Start over") }
