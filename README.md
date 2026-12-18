@@ -9,6 +9,7 @@ A private Android app for the two of us:
 - **Games** – played turn by turn from your own phones, with a running win count and a notification when it's your turn:
   - **Mancala (3D)** – a wooden board with a googly-eyed, mustachioed face that watches the stones and heckles you. Falls back to a flat board if 3D can't start.
   - **Marble Drop (3D)** – pull sticks from a clear tube without dropping the marbles. Spin and zoom the tube; you see the other person's pull replayed.
+  - **Block Battle (3D)** – each of you has a block castle with 3 googly-eyed buddies. Take turns launching balls, heavy balls and a bomb (with wind) to knock the other's buddies off.
 
 Built for Android (Galaxy S24 FE and S25 Ultra). Data is stored in a free Firebase project that only the two of you can read.
 
@@ -68,7 +69,7 @@ Every change pushed to `main` builds a new version automatically. Install it the
 - `service/LocationService.kt` is a foreground service (you'll see a quiet "Sharing your location" notification). It uploads location every ~3 minutes or after moving ~30 m, answers "refresh" pings, and posts notifications for new messages and calendar items.
 - Maps use OpenStreetMap (no API key needed).
 - Firestore layout: `families/{code}` with `locations/{uid}`, `events/{id}`, `messages/{id}`, `pings/{uid}` underneath. `firestore.rules` restricts all of it to family members.
-- Marble Drop's 3D view is a three.js + cannon-es page in `app/src/main/assets/marbles/`, built from `web/marbles/` (`npm install && npm run build`), which also builds the 3D Mancala page in `app/src/main/assets/mancala/`. The phone that pulls a stick runs the physics and saves the result plus a replay for the other phone.
+- Marble Drop's 3D view is a three.js + cannon-es page in `app/src/main/assets/marbles/`, built from `web/marbles/` (`npm install && npm run build`), which also builds the 3D Mancala page (`assets/mancala/`) and Block Battle (`assets/blox/`). The phone that pulls a stick runs the physics and saves the result plus a replay for the other phone.
 - The GitHub Actions workflow builds the APK and attaches it to the **Latest build** release.
 
 **Privacy note:** this repo is public, so anyone can see the code and download the APK, but they can't see your data — the database only lets in accounts that joined with your family code. You can make the repo private in **Settings → General → Danger zone** if you prefer; the build still works (you'd then need to be signed in to GitHub to download the APK).

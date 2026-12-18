@@ -28,6 +28,7 @@ import com.orielly.family.data.Repo
 import com.orielly.family.data.Trails
 import com.orielly.family.game.MancalaRepo
 import com.orielly.family.game.MarbleRepo
+import com.orielly.family.game.BloxRepo
 import com.orielly.family.util.Fmt
 import com.orielly.family.util.Perms
 import java.time.LocalDate
@@ -188,6 +189,33 @@ class LocationService : Service() {
                     this, "Your turn in Marble Drop",
                     if (g.moves == 0) "$by started a new game" else "$by pulled a stick ($dropped dropped so far)",
                     "marbles"
+                )
+            }
+        }
+
+        // Block Battle
+        listeners += family.collection("games").document("blox").addSnapshotListener { s, _ ->
+            val g = BloxRepo.parse(s) ?: return@addSnapshotListener
+            val at = s?.getTimestamp("updatedAt") ?: return@addSnapshotListener
+            if (at <= since || g.lastBy == null || g.lastBy == uid) return@addSnapshotListener
+            if (AppState.foreground && AppState.gamesVisible) return@addSnapshotListener
+            val by = nameOf(g.lastBy)
+            val me = g.playerIndex(uid)
+            if (me < 0) return@addSnapshotListener
+            when {
+                g.over -> Notifs.game(
+                    this, "Block Battle: it's over",
+                    when (g.winner) { uid -> "You won the battle!"; "tie" -> "It's a tie."; else -> "$by knocked off all your buddies. Rematch?" },
+                    "blox"
+                )
+                g.turn == me -> Notifs.game(
+                    this, "Your turn in Block Battle",
+                    when {
+                        g.moves == 0 -> "$by started a battle"
+                        g.lastType == "bomb" -> "$by dropped a bomb on your castle! You have ${g.buddiesLeft(uid)} buddies left"
+                        else -> "$by fired at your castle. You have ${g.buddiesLeft(uid)} buddies left"
+                    },
+                    "blox"
                 )
             }
         }

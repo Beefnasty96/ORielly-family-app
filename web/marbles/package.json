@@ -2,9 +2,10 @@
   "name": "marble-drop",
   "private": true,
   "scripts": {
-    "build": "npm run build:marbles && npm run build:mancala",
+    "build": "npm run build:marbles && npm run build:mancala && npm run build:blox",
     "build:marbles": "esbuild src/main.js --bundle --minify --format=iife --target=chrome90 --outfile=../../app/src/main/assets/marbles/game.js",
-    "build:mancala": "esbuild src/mancala.js --bundle --minify --format=iife --target=chrome90 --outfile=../../app/src/main/assets/mancala/game.js"
+    "build:mancala": "esbuild src/mancala.js --bundle --minify --format=iife --target=chrome90 --outfile=../../app/src/main/assets/mancala/game.js",
+    "build:blox": "esbuild src/blox.js --bundle --minify --format=iife --target=chrome90 --outfile=../../app/src/main/assets/blox/game.js"
   },
   "devDependencies": {
     "cannon-es": "0.20.0",

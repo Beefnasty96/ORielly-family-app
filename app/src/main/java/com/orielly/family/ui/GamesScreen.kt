@@ -36,6 +36,7 @@ import com.orielly.family.game.Mancala
 import com.orielly.family.game.MancalaGame
 import com.orielly.family.game.MancalaRepo
 import com.orielly.family.game.MarbleRepo
+import com.orielly.family.game.BloxRepo
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import kotlin.math.cos
@@ -51,6 +52,7 @@ fun GamesScreen(fid: String, people: People, openGame: String?, onOpenGame: (Str
     when (openGame) {
         "mancala" -> MancalaScreen(fid, people) { onOpenGame(null) }
         "marbles" -> MarbleScreen(fid, people) { onOpenGame(null) }
+        "blox" -> BloxScreen(fid, people) { onOpenGame(null) }
         else -> GameList(fid, people) { onOpenGame(it) }
     }
 }
@@ -120,6 +122,43 @@ private fun GameList(fid: String, people: People, onOpen: (String) -> Unit) {
                         mStatus,
                         color = if (mStatus == "Your turn!") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = if (mStatus == "Your turn!") FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
+                Icon(Icons.Default.ChevronRight, null)
+            }
+        }
+        val bflow = remember(fid) { BloxRepo.game(fid) }
+        val blox by bflow.collectAsState(initial = null)
+        val bx = blox
+        val bStatus = when {
+            bx == null -> "Not started"
+            bx.over -> "Battle over · tap for a rematch"
+            bx.players.getOrNull(bx.turn) == people.me -> "Your turn!"
+            else -> "Waiting for ${people.name(bx.players.getOrNull(bx.turn))}"
+        }
+        ElevatedCard(onClick = { onOpen("blox") }, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFBFE3FF)),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 6.dp)) {
+                        Box(Modifier.size(12.dp).background(StoneColors[1], RoundedCornerShape(2.dp)))
+                        Row {
+                            repeat(3) { Box(Modifier.padding(0.5.dp).size(10.dp).background(Color(0xFFC98C4B), RoundedCornerShape(1.dp))) }
+                        }
+                        Row {
+                            repeat(3) { Box(Modifier.padding(0.5.dp).size(10.dp).background(Color(0xFF9AA0A6), RoundedCornerShape(1.dp))) }
+                        }
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Block Battle (3D)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        bStatus,
+                        color = if (bStatus == "Your turn!") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (bStatus == "Your turn!") FontWeight.SemiBold else FontWeight.Normal
                     )
                 }
                 Icon(Icons.Default.ChevronRight, null)

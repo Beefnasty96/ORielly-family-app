@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Block Battle</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3ff; font-family: system-ui, sans-serif; }
+  body.dark { background: #1b2333; }
+  #c { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+  #hud { position: absolute; top: 8px; left: 0; right: 0; text-align: center; color: #1d2733; font: 600 15px system-ui, sans-serif; pointer-events: none; text-shadow: 0 1px 2px rgba(255,255,255,.6); }
+  body.dark #hud { color: #e6e9ee; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  #wind { position: absolute; top: 32px; left: 0; right: 0; text-align: center; color: #1d2733; font: 700 14px system-ui, sans-serif; pointer-events: none; }
+  body.dark #wind { color: #cfd6df; }
+  #view { position: absolute; top: 58px; right: 8px; font: 600 13px system-ui, sans-serif; border: 0; border-radius: 16px; padding: 8px 12px; background: rgba(255,255,255,.8); color: #222; }
+  #bar { position: absolute; left: 8px; right: 8px; bottom: 10px; display: none; flex-direction: column; gap: 8px; background: rgba(255,255,255,.88); border-radius: 18px; padding: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+  body.dark #bar { background: rgba(30,32,38,.9); color: #eee; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .ammo { flex: 1; font: 600 14px system-ui, sans-serif; border: 2px solid transparent; border-radius: 12px; padding: 8px 4px; background: rgba(0,0,0,.06); color: inherit; }
+  body.dark .ammo { background: rgba(255,255,255,.08); }
+  .ammo small { display: block; font-weight: 500; opacity: .7; }
+  .ammo.on { border-color: #2f6fdf; background: rgba(47,111,223,.15); }
+  .ammo:disabled { opacity: .35; }
+  #power { flex: 1; height: 28px; accent-color: #e4572e; }
+  #fire { font: 800 17px system-ui, sans-serif; border: 0; border-radius: 22px; padding: 12px 22px; background: #e4572e; color: #fff; box-shadow: 0 3px 10px rgba(228,87,46,.45); }
+  #fire:disabled { opacity: .4; box-shadow: none; }
+  #bubbles { position: absolute; inset: 0; pointer-events: none; }
+  .bubble { position: absolute; transform: translate(-50%, -100%); background: #fff; color: #222; font: 800 14px system-ui, sans-serif; padding: 6px 10px; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,.25); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bubbles"></div>
+<div id="hud"></div>
+<div id="wind"></div>
+<button id="view">My castle</button>
+<div id="bar">
+  <div class="row">
+    <button class="ammo" data-ammo="ball">Ball<small>∞</small></button>
+    <button class="ammo" data-ammo="heavy">Heavy<small>×3</small></button>
+    <button class="ammo" data-ammo="bomb">Bomb<small>×1</small></button>
+  </div>
+  <div class="row">
+    <span style="font:600 13px system-ui">Power</span>
+    <input id="power" type="range" min="0" max="100" value="45">
+    <button id="fire" disabled>Fire!</button>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
